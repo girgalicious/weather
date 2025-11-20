@@ -1,0 +1,372 @@
+<% content_for :title, "Weather App - Address Search" %>
+
+<div class="weather-app">
+  <header class="app-header">
+    <h1>🌤️ Weather Search</h1>
+    <p class="subtitle">Enter an address to get current weather conditions</p>
+  </header>
+
+  <div class="search-section">
+    <%= form_with url: search_weather_index_path, method: :post, local: true, data: { turbo: false }, class: "search-form" do |form| %>
+      <div class="form-group">
+        <%= form.label :search_address, "Enter Address:", class: "form-label" %>
+        <%= form.text_field :address, 
+            name: "search[address]",
+            id: "search_address",
+            value: @address, 
+            placeholder: "e.g., 1600 Amphitheatre Parkway, Mountain View, CA", 
+            class: "form-input",
+            required: true %>
+      </div>
+      
+      <div class="form-actions">
+        <%= form.submit "Get Weather", class: "btn btn-primary" %>
+      </div>
+    <% end %>
+
+    <% if flash[:error] %>
+      <div class="alert alert-error">
+        <strong>Error:</strong> <%= flash[:error] %>
+      </div>
+    <% end %>
+  </div>
+
+  <% if @search_successful && @weather_result && @geocoding_result %>
+    <div class="weather-results">
+      <div class="location-info">
+        <h2>📍 <%= @geocoding_result.formatted_address %></h2>
+        <% if @geocoding_result.postal_code %>
+          <p class="postal-code">Postal Code: <strong><%= @geocoding_result.postal_code %></strong></p>
+        <% end %>
+      </div>
+
+      <div class="weather-card">
+        <div class="current-temp">
+          <span class="temp-value"><%= @weather_result.current_temperature&.round || 'N/A' %></span>
+          <span class="temp-unit">°F</span>
+        </div>
+        
+        <div class="weather-details">
+          <h3><%= @weather_result.condition || 'Unknown' %></h3>
+          
+          <% if @weather_result.feels_like_temperature %>
+          <div class="detail-row">
+            <span class="label">Feels like:</span>
+            <span class="value"><%= @weather_result.feels_like_temperature.round %>°F</span>
+          </div>
+          <% end %>
+          
+          <% if @weather_result.high_temperature && @weather_result.low_temperature %>
+          <div class="detail-row">
+            <span class="label">High / Low:</span>
+            <span class="value"><%= @weather_result.formatted_temperature_range %></span>
+          </div>
+          <% end %>
+          
+          <% if @weather_result.humidity %>
+          <div class="detail-row">
+            <span class="label">Humidity:</span>
+            <span class="value"><%= @weather_result.humidity %>%</span>
+          </div>
+          <% end %>
+
+          <% if @weather_result.wind_speed %>
+          <div class="detail-row">
+            <span class="label">Wind Speed:</span>
+            <span class="value"><%= (@weather_result.wind_speed * 0.621371).round(1) %> mph</span>
+          </div>
+          <% end %>
+
+          <% if @weather_result.uv_index %>
+          <div class="detail-row">
+            <span class="label">UV Index:</span>
+            <span class="value"><%= @weather_result.uv_index %></span>
+          </div>
+          <% end %>
+
+          <% if @weather_result.cached? %>
+            <div class="cache-indicator">
+              📋 <em>Data from cache (30-min)</em>
+            </div>
+          <% else %>
+            <div class="fresh-indicator">
+              🌐 <em>Fresh data from API</em>
+            </div>
+          <% end %>
+        </div>
+      </div>
+
+      <% if @weather_result.forecast_days&.any? %>
+        <div class="forecast-section">
+          <h3>📅 Extended Forecast</h3>
+          <div class="forecast-grid">
+            <% @weather_result.forecast_days.each do |day| %>
+              <div class="forecast-day">
+                <div class="forecast-date"><%= Date.parse(day[:date]).strftime('%a %m/%d') %></div>
+                <div class="forecast-condition"><%= day[:condition] %></div>
+                <div class="forecast-temps">
+                  <span class="high"><%= day[:high_temp].round %>°</span>
+                  <span class="low"><%= day[:low_temp].round %>°</span>
+                </div>
+                <div class="rain-chance"><%= day[:chance_of_rain] %>% rain</div>
+              </div>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+
+      <div class="technical-info">
+        <details>
+          <summary>Technical Details</summary>
+          <div class="tech-details">
+            <p><strong>Coordinates:</strong> <%= @geocoding_result.latitude.round(6) %>, <%= @geocoding_result.longitude.round(6) %></p>
+            <p><strong>Location Name:</strong> <%= @weather_result.location_name || 'N/A' %></p>
+            <p><strong>Country:</strong> <%= @weather_result.country || 'N/A' %></p>
+            <p><strong>Postal Code:</strong> <%= @geocoding_result.postal_code || 'N/A' %></p>
+            <% if @weather_result.visibility %>
+            <p><strong>Visibility:</strong> <%= (@weather_result.visibility * 0.621371).round(1) %> miles</p>
+            <% end %>
+            <% if @geocoding_result.postal_code %>
+            <p><strong>Cache Key:</strong> weather:<%= @geocoding_result.postal_code %>:<%= Date.current.strftime('%Y%m%d') %></p>
+            <% end %>
+          </div>
+        </details>
+      </div>
+    </div>
+  <% end %>
+</div>
+
+<style>
+  .weather-app {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  .app-header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .app-header h1 {
+    font-size: 2.5em;
+    margin: 0;
+    color: #2c3e50;
+  }
+
+  .subtitle {
+    color: #7f8c8d;
+    font-size: 1.1em;
+    margin-top: 10px;
+  }
+
+  .search-form {
+    background: #f8f9fa;
+    padding: 30px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  }
+
+  .form-group {
+    margin-bottom: 20px;
+  }
+
+  .form-label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #2c3e50;
+  }
+
+  .form-input {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #e9ecef;
+    border-radius: 6px;
+    font-size: 16px;
+    transition: border-color 0.3s;
+  }
+
+  .form-input:focus {
+    border-color: #3498db;
+    outline: none;
+  }
+
+  .btn {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 6px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.3s;
+  }
+
+  .btn-primary {
+    background-color: #3498db;
+    color: white;
+  }
+
+  .btn-primary:hover {
+    background-color: #2980b9;
+  }
+
+  .alert {
+    padding: 15px;
+    border-radius: 6px;
+    margin-top: 20px;
+  }
+
+  .alert-error {
+    background-color: #f8d7da;
+    border: 1px solid #f5c6cb;
+    color: #721c24;
+  }
+
+  .weather-results {
+    margin-top: 40px;
+  }
+
+  .location-info {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+
+  .location-info h2 {
+    color: #2c3e50;
+    margin: 0;
+  }
+
+  .postal-code {
+    color: #7f8c8d;
+    margin-top: 5px;
+  }
+
+  .weather-card {
+    background: linear-gradient(135deg, #74b9ff, #0984e3);
+    color: white;
+    padding: 40px;
+    border-radius: 15px;
+    text-align: center;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  }
+
+  .current-temp {
+    margin-bottom: 20px;
+  }
+
+  .temp-value {
+    font-size: 4em;
+    font-weight: 300;
+  }
+
+  .temp-unit {
+    font-size: 2em;
+    opacity: 0.8;
+  }
+
+  .weather-details h3 {
+    margin: 0 0 20px 0;
+    font-size: 1.5em;
+    opacity: 0.9;
+  }
+
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding: 5px 0;
+  }
+
+  .cache-indicator, .fresh-indicator {
+    margin-top: 15px;
+    opacity: 0.8;
+    font-size: 0.9em;
+  }
+
+  .technical-info {
+    margin-top: 30px;
+    text-align: center;
+  }
+
+  .tech-details {
+    background: #f8f9fa;
+    padding: 15px;
+    border-radius: 6px;
+    margin-top: 10px;
+    text-align: left;
+  }
+
+  .tech-details p {
+    margin: 5px 0;
+    font-size: 0.9em;
+    color: #6c757d;
+  }
+
+  details summary {
+    cursor: pointer;
+    padding: 10px;
+    background: #e9ecef;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+
+  .forecast-section {
+    margin-top: 30px;
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 10px;
+  }
+
+  .forecast-section h3 {
+    margin: 0 0 20px 0;
+    color: #2c3e50;
+    text-align: center;
+  }
+
+  .forecast-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 15px;
+  }
+
+  .forecast-day {
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    text-align: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  }
+
+  .forecast-date {
+    font-weight: 600;
+    color: #2c3e50;
+    margin-bottom: 8px;
+  }
+
+  .forecast-condition {
+    color: #7f8c8d;
+    font-size: 0.9em;
+    margin-bottom: 10px;
+  }
+
+  .forecast-temps {
+    margin-bottom: 8px;
+  }
+
+  .forecast-temps .high {
+    font-weight: 600;
+    color: #e74c3c;
+  }
+
+  .forecast-temps .low {
+    color: #3498db;
+    margin-left: 8px;
+  }
+
+  .rain-chance {
+    color: #8e44ad;
+    font-size: 0.85em;
+  }
+</style>
